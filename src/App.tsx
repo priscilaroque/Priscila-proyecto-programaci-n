@@ -1,22 +1,28 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ExternalLink,
+  List,
+} from 'lucide-react';
 import { SECTIONS, type SectionId } from './data/researchContent';
 import { SectionContent } from './components/SectionContent';
+import { FullereneBurst, type FullereneParticle } from './components/FullereneBurst';
 
 const PSYCHEDELIC_BG = '/src/assets/images/psychedelic_quantum_bg_1794945979427.jpg';
-
-const TOP_NAV_SECTIONS: SectionId[] = [
-  'introduccion',
-  'objetivos',
-  'metodologia',
-  'recursos',
-];
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<SectionId>('introduccion');
   const [bgFailed, setBgFailed] = useState(false);
+  const [isIndexOpen, setIsIndexOpen] = useState(false);
+  const [bursts, setBursts] = useState<FullereneParticle[]>([]);
+
   const contentStageRef = useRef<HTMLElement | null>(null);
+  const indexMenuRef = useRef<HTMLDivElement | null>(null);
+  const burstIdRef = useRef(0);
+  const timersRef = useRef<number[]>([]);
 
   const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
   const currentMeta = SECTIONS[currentIndex] ?? SECTIONS[0];
@@ -24,15 +30,79 @@ export default function App() {
   const nextSection =
     currentIndex < SECTIONS.length - 1 ? SECTIONS[currentIndex + 1] : null;
 
+  useEffect(() => {
+    const handleOutsideClick = (event: globalThis.MouseEvent) => {
+      if (
+        indexMenuRef.current &&
+        !indexMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsIndexOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsIndexOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+      timersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, []);
+
+  const spawnFullereneBurst = (x: number, y: number) => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const id = ++burstIdRef.current;
+    setBursts((prev) => [...prev.slice(-4), { id, x, y }]);
+
+    const timerId = window.setTimeout(() => {
+      setBursts((prev) => prev.filter((item) => item.id !== id));
+    }, 900);
+    timersRef.current.push(timerId);
+  };
+
+  const handleGlobalButtonClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest('button');
+    if (!button) return;
+
+    let x = event.clientX;
+    let y = event.clientY;
+    if (x === 0 && y === 0) {
+      const rect = button.getBoundingClientRect();
+      x = rect.left + rect.width / 2;
+      y = rect.top + rect.height / 2;
+    }
+    spawnFullereneBurst(x, y);
+  };
+
   const handleSelectSection = (id: SectionId, shouldScroll = false) => {
     setActiveSection(id);
+    setIsIndexOpen(false);
     if (shouldScroll && contentStageRef.current) {
       contentStageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#090712] text-[#F5F2FA]">
+    <div
+      onClickCapture={handleGlobalButtonClickCapture}
+      className="relative min-h-screen overflow-x-clip bg-[#090712] text-[#F5F2FA]"
+    >
+      {/* Fullerene N@C60 Animation Layer on Button Clicks */}
+      <FullereneBurst bursts={bursts} />
+
       {/* Fixed Elegant Psychedelic Fluid-Silk Backdrop */}
       <div
         aria-hidden="true"
@@ -51,8 +121,8 @@ export default function App() {
       </div>
 
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#090712]/72 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#090712]/78 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 sm:gap-8">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -62,31 +132,72 @@ export default function App() {
             Priscila Roque
           </button>
 
-          {/* Zone 2: 4 concise single-line nav links */}
-          <nav
-            aria-label="Navegación principal"
-            className="hidden items-center gap-7 md:flex"
-          >
-            {TOP_NAV_SECTIONS.map((navId) => {
-              const meta = SECTIONS.find((s) => s.id === navId);
-              if (!meta) return null;
-              const isActive = activeSection === navId;
-              return (
-                <button
-                  key={navId}
-                  type="button"
-                  onClick={() => handleSelectSection(navId, true)}
-                  className={`shrink-0 whitespace-nowrap text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E6C78A] ${
-                    isActive
-                      ? 'text-[#F5E0B3] underline decoration-[#E6C78A]/80 underline-offset-8'
-                      : 'text-[#DDD6E8] hover:text-white'
-                  }`}
+          {/* Zone 2: Índice Dropdown Trigger */}
+          <div ref={indexMenuRef} className="relative">
+            <button
+              type="button"
+              aria-expanded={isIndexOpen}
+              aria-haspopup="true"
+              onClick={() => setIsIndexOpen((open) => !open)}
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6C78A] ${
+                isIndexOpen
+                  ? 'border-[#E6C78A]/70 bg-white/10 text-[#F5E0B3]'
+                  : 'border-white/15 bg-white/[0.04] text-[#ECE7F4] hover:border-white/35 hover:text-white'
+              }`}
+            >
+              <List className="h-4 w-4 shrink-0 text-[#E6C78A]" aria-hidden="true" />
+              <span>Índice</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                  isIndexOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <AnimatePresence>
+              {isIndexOpen && (
+                <motion.nav
+                  aria-label="Índice completo de apartados"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute top-full left-1/2 z-40 mt-3 w-[min(92vw,360px)] -translate-x-1/2 rounded-2xl border border-white/15 bg-[#0C0918]/96 p-2.5 shadow-2xl backdrop-blur-2xl"
                 >
-                  {meta.shortNavLabel}
-                </button>
-              );
-            })}
-          </nav>
+                  <div className="border-b border-white/10 px-3 py-2 text-xs font-medium text-[#C9B6E4]">
+                    Apartados del proyecto
+                  </div>
+                  <div className="mt-1.5 flex flex-col gap-1">
+                    {SECTIONS.map((section) => {
+                      const isActive = activeSection === section.id;
+                      return (
+                        <button
+                          key={section.id}
+                          type="button"
+                          onClick={() => handleSelectSection(section.id, true)}
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6C78A] ${
+                            isActive
+                              ? 'bg-[#F5E0B3] font-semibold text-[#110C1E]'
+                              : 'text-[#ECE7F4] hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className={`font-mono text-xs tabular-nums ${
+                              isActive ? 'text-[#110C1E]/75' : 'text-[#E6C78A]'
+                            }`}
+                          >
+                            {section.indexLabel}.
+                          </span>
+                          <span className="truncate">{section.buttonLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.nav>
+              )}
+            </AnimatePresence>
+          </div>
 
           {/* Zone 3: 1 Primary Action */}
           <div className="shrink-0">
