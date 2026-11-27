@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ExternalLink, Maximize2, Search, X } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, Maximize2, X } from 'lucide-react';
 import {
   ANTECEDENTES_PARAGRAPHS,
   DEMON2K_INTRO,
@@ -19,6 +19,8 @@ import { LinuxTerminalView } from './LinuxTerminalView';
 
 const FULLERENE_IMG = '/src/assets/images/fullerene_nitrogen_art_1794945981400.jpg';
 const METODOLOGIA_IMG = '/assets/aistudio/metodologia_terminada_822be92e.png';
+const JUSTIFICACION_IMG = '/assets/aistudio/justificacion_terminada_229af824.png';
+const RECURSOS_IMG = '/assets/aistudio/Gemini_Generated_Image_nz10b8nz10b8nz10_29816fce.jpg';
 
 interface SectionContentProps {
   sectionId: AppView;
@@ -56,24 +58,10 @@ function FullereneFigure({ caption }: { caption: string }) {
 }
 
 export function SectionContent({ sectionId, onNavigate }: SectionContentProps) {
-  const [featureQuery, setFeatureQuery] = useState('');
   const [diagramFailed, setDiagramFailed] = useState(false);
+  const [justificacionFailed, setJustificacionFailed] = useState(false);
+  const [recursosImgFailed, setRecursosImgFailed] = useState(false);
   const [isDiagramOpen, setIsDiagramOpen] = useState(false);
-
-  const filteredPublicFeatures = useMemo(() => {
-    const q = featureQuery.trim().toLowerCase();
-    if (!q) return DEMON2K_PUBLIC_FEATURES;
-    return DEMON2K_PUBLIC_FEATURES.filter((item) => {
-      const linkText = item.links?.map((l) => l.label).join(' ') ?? '';
-      return `${item.text} ${linkText} ${item.suffix ?? ''}`.toLowerCase().includes(q);
-    });
-  }, [featureQuery]);
-
-  const filteredPrivateFeatures = useMemo(() => {
-    const q = featureQuery.trim().toLowerCase();
-    if (!q) return DEMON2K_PRIVATE_FEATURES;
-    return DEMON2K_PRIVATE_FEATURES.filter((item) => item.toLowerCase().includes(q));
-  }, [featureQuery]);
 
   if (sectionId === 'introduccion') {
     return (
@@ -205,40 +193,68 @@ export function SectionContent({ sectionId, onNavigate }: SectionContentProps) {
 
   if (sectionId === 'planteamiento') {
     return (
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-6 lg:col-span-7">
-          {PLANTEAMIENTO_PARAGRAPHS.map((paragraph, idx) => (
-            <p
-              key={idx}
-              className="text-[15.5px] leading-[1.82] tracking-[0.008em] text-[#ECE7F4]"
-            >
-              {paragraph}
-            </p>
-          ))}
-        </div>
+      <div className="space-y-10">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-6 lg:col-span-7">
+            {PLANTEAMIENTO_PARAGRAPHS.map((paragraph, idx) => (
+              <p
+                key={idx}
+                className="text-[15.5px] leading-[1.82] tracking-[0.008em] text-[#ECE7F4]"
+              >
+                {paragraph}
+              </p>
+            ))}
+          </div>
 
-        <div className="space-y-6 lg:col-span-5">
-          <FullereneFigure caption="Caso de prueba crítico: átomo de nitrógeno encapsulado en fulerenos de tamaño creciente para evaluar escalabilidad y variación de la constante hiperfina." />
-          <div className="border-t border-white/10 pt-5">
-            <p className="text-xs font-medium tracking-wide text-[#C9B6E4]">
-              Campos de aplicación de la espectroscopía EPR
-            </p>
-            <ul className="mt-3 space-y-2 text-sm text-[#DDD6E8]">
-              <li className="border-b border-white/8 pb-2">
-                Análisis estructural de iones metálicos y defectos en redes cristalinas
-              </li>
-              <li className="border-b border-white/8 pb-2">
-                Estudios de oxidación y capacidad antioxidante en alimentos y muestras biológicas
-              </li>
-              <li className="border-b border-white/8 pb-2">
-                Diagnóstico médico de hipoxia y estudio de tejidos
-              </li>
-              <li>
-                Datación de muestras geológicas y arqueológicas
-              </li>
-            </ul>
+          <div className="space-y-6 lg:col-span-5">
+            <FullereneFigure caption="Caso de prueba crítico: átomo de nitrógeno encapsulado en fulerenos de tamaño creciente para evaluar escalabilidad y variación de la constante hiperfina." />
+            <div className="border-t border-white/10 pt-5">
+              <p className="text-xs font-medium tracking-wide text-[#C9B6E4]">
+                Campos de aplicación de la espectroscopía EPR
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-[#DDD6E8]">
+                <li className="border-b border-white/8 pb-2">
+                  Análisis estructural de iones metálicos y defectos en redes cristalinas
+                </li>
+                <li className="border-b border-white/8 pb-2">
+                  Estudios de oxidación y capacidad antioxidante en alimentos y muestras biológicas
+                </li>
+                <li className="border-b border-white/8 pb-2">
+                  Diagnóstico médico de hipoxia y estudio de tejidos
+                </li>
+                <li>
+                  Datación de muestras geológicas y arqueológicas
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
+
+        <figure className="overflow-hidden rounded-2xl border border-white/15 bg-[#080612]/90">
+          <div className="bg-white p-3 sm:p-5">
+            {!justificacionFailed ? (
+              <img
+                src={JUSTIFICACION_IMG}
+                alt="Comparativa visual del planteamiento del problema y justificación: Desafío de métodos tradicionales como Coupled-Cluster (CCSD) frente a nuestra propuesta ADFT en deMon2k con menor costo computacional y alta precisión en sistemas grandes"
+                referrerPolicy="no-referrer"
+                onError={() => setJustificacionFailed(true)}
+                className="mx-auto h-auto w-full rounded-lg object-contain"
+              />
+            ) : (
+              <div className="flex min-h-[200px] flex-col items-center justify-center rounded-lg bg-[#141024] p-6 text-center">
+                <span className="font-serif text-xl text-[#F5E0B3]">
+                  Planteamiento y justificación: CCSD vs. ADFT en deMon2k
+                </span>
+                <span className="mt-2 text-xs text-[#CFC6DC]">
+                  No se pudo cargar la imagen explicativa.
+                </span>
+              </div>
+            )}
+          </div>
+          <figcaption className="border-t border-white/10 px-5 py-3.5 text-xs leading-relaxed text-[#CFC6DC]">
+            Comparativa entre métodos tradicionales de alta correlación (Coupled-Cluster CCSD) y la propuesta ADFT en deMon2k para abordar sistemas grandes y complejos.
+          </figcaption>
+        </figure>
       </div>
     );
   }
@@ -447,6 +463,32 @@ export function SectionContent({ sectionId, onNavigate }: SectionContentProps) {
             </p>
           </div>
         </div>
+
+        <figure className="overflow-hidden rounded-2xl border border-white/15 bg-[#080612]/90">
+          <div className="bg-white p-3 sm:p-5">
+            {!recursosImgFailed ? (
+              <img
+                src={RECURSOS_IMG}
+                alt="Cinvestav (Centro de Investigación y de Estudios Avanzados) y Laboratorio de Química Teórica de CUCEI"
+                referrerPolicy="no-referrer"
+                onError={() => setRecursosImgFailed(true)}
+                className="mx-auto h-auto max-h-[520px] w-full rounded-lg object-contain"
+              />
+            ) : (
+              <div className="flex min-h-[200px] flex-col items-center justify-center rounded-lg bg-[#141024] p-6 text-center">
+                <span className="font-serif text-xl text-[#F5E0B3]">
+                  Cinvestav y Laboratorio de Química Teórica de CUCEI
+                </span>
+                <span className="mt-2 text-xs text-[#CFC6DC]">
+                  No se pudo cargar la imagen de infraestructura.
+                </span>
+              </div>
+            )}
+          </div>
+          <figcaption className="border-t border-white/10 px-5 py-3.5 text-xs leading-relaxed text-[#CFC6DC]">
+            Infraestructura institucional: Cinvestav (Centro de Investigación y de Estudios Avanzados) y Laboratorio de Química Teórica de CUCEI.
+          </figcaption>
+        </figure>
       </div>
     );
   }
@@ -473,116 +515,58 @@ export function SectionContent({ sectionId, onNavigate }: SectionContentProps) {
         {DEMON2K_INTRO}
       </p>
 
-      <div className="flex flex-col gap-3 border-y border-white/12 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-[#CFC6DC]">
-          Mostrando{' '}
-          <span className="font-mono font-medium tabular-nums text-white">
-            {filteredPublicFeatures.length + filteredPrivateFeatures.length}
-          </span>{' '}
-          de{' '}
-          <span className="font-mono tabular-nums text-white">
-            {DEMON2K_PUBLIC_FEATURES.length + DEMON2K_PRIVATE_FEATURES.length}
-          </span>{' '}
-          características
-        </div>
+      <div className="space-y-12 border-t border-white/12 pt-9">
+        <section>
+          <h3 className="font-serif text-2xl font-semibold text-[#F5E0B3]">
+            Capacidades principales de deMon2k
+          </h3>
+          <ul className="mt-5 grid grid-cols-1 gap-x-10 gap-y-3.5 md:grid-cols-2">
+            {DEMON2K_PUBLIC_FEATURES.map((item, idx) => (
+              <li
+                key={idx}
+                className="border-b border-white/8 pb-3.5 text-[14.5px] leading-[1.72] text-[#ECE7F4]"
+              >
+                <span>{item.text}</span>
+                {item.links &&
+                  item.links.map((link, linkIdx) => (
+                    <span key={link.label}>
+                      {linkIdx > 0 && ', '}
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-[#67E8F9] underline decoration-[#67E8F9]/45 underline-offset-4 transition-colors hover:text-white hover:decoration-white"
+                      >
+                        {link.label}
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </span>
+                  ))}
+                {item.suffix && <span>{item.suffix}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/50"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={featureQuery}
-            onChange={(e) => setFeatureQuery(e.target.value)}
-            placeholder="Filtrar capacidades (ej. ADPT, BOMD, Libxc)"
-            aria-label="Filtrar características de deMon2k"
-            className="w-full rounded-lg border border-white/15 bg-white/[0.04] py-2 pr-9 pl-10 text-sm text-white placeholder:text-white/45 focus:border-[#E6C78A]/70 focus:outline-none"
-          />
-          {featureQuery && (
-            <button
-              type="button"
-              onClick={() => setFeatureQuery('')}
-              aria-label="Limpiar filtro"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-white/60 transition-colors hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {filteredPublicFeatures.length === 0 && filteredPrivateFeatures.length === 0 ? (
-        <div className="py-10 text-center">
-          <p className="text-sm text-[#CFC6DC]">
-            No se encontraron características que coincidan con “{featureQuery}”.
+        <section className="border-t border-white/12 pt-9">
+          <h3 className="font-serif text-2xl font-semibold text-[#F5E0B3]">
+            Características en versiones privadas de deMon2k
+          </h3>
+          <p className="mt-2 text-sm text-[#CFC6DC]">
+            Además, en las versiones privadas de deMon2k se implementan varias otras características. Algunas de estas características son:
           </p>
-          <button
-            type="button"
-            onClick={() => setFeatureQuery('')}
-            className="mt-3 text-sm font-medium text-[#E6C78A] underline underline-offset-4 hover:text-white"
-          >
-            Mostrar todas las características
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-12">
-          {filteredPublicFeatures.length > 0 && (
-            <section>
-              <h3 className="font-serif text-2xl font-semibold text-[#F5E0B3]">
-                Capacidades principales de deMon2k
-              </h3>
-              <ul className="mt-5 grid grid-cols-1 gap-x-10 gap-y-3.5 md:grid-cols-2">
-                {filteredPublicFeatures.map((item, idx) => (
-                  <li
-                    key={idx}
-                    className="border-b border-white/8 pb-3.5 text-[14.5px] leading-[1.72] text-[#ECE7F4]"
-                  >
-                    <span>{item.text}</span>
-                    {item.links &&
-                      item.links.map((link, linkIdx) => (
-                        <span key={link.label}>
-                          {linkIdx > 0 && ', '}
-                          <a
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-[#67E8F9] underline decoration-[#67E8F9]/45 underline-offset-4 transition-colors hover:text-white hover:decoration-white"
-                          >
-                            {link.label}
-                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                          </a>
-                        </span>
-                      ))}
-                    {item.suffix && <span>{item.suffix}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {filteredPrivateFeatures.length > 0 && (
-            <section className="border-t border-white/12 pt-9">
-              <h3 className="font-serif text-2xl font-semibold text-[#F5E0B3]">
-                Características en versiones privadas de deMon2k
-              </h3>
-              <p className="mt-2 text-sm text-[#CFC6DC]">
-                Además, en las versiones privadas de deMon2k se implementan varias otras características. Algunas de estas características son:
-              </p>
-              <ul className="mt-5 grid grid-cols-1 gap-x-10 gap-y-3.5 md:grid-cols-2">
-                {filteredPrivateFeatures.map((feature, idx) => (
-                  <li
-                    key={idx}
-                    className="border-b border-white/8 pb-3.5 text-[14.5px] leading-[1.72] text-[#ECE7F4]"
-                  >
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-      )}
+          <ul className="mt-5 grid grid-cols-1 gap-x-10 gap-y-3.5 md:grid-cols-2">
+            {DEMON2K_PRIVATE_FEATURES.map((feature, idx) => (
+              <li
+                key={idx}
+                className="border-b border-white/8 pb-3.5 text-[14.5px] leading-[1.72] text-[#ECE7F4]"
+              >
+                {feature}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
 
       <div className="flex flex-col items-start justify-between gap-4 border-t border-white/12 pt-8 sm:flex-row sm:items-center">
