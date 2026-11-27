@@ -6,7 +6,8 @@ export type SectionId =
   | 'objetivos'
   | 'metodologia'
   | 'recursos'
-  | 'demon2k';
+  | 'demon2k'
+  | 'simulacion';
 
 export interface SectionMeta {
   id: SectionId;
@@ -72,6 +73,13 @@ export const SECTIONS: SectionMeta[] = [
     shortNavLabel: 'deMon2k',
     heading: 'Descripción del programa deMon2K',
     indexLabel: '08',
+  },
+  {
+    id: 'simulacion',
+    buttonLabel: 'Simulación en deMon2k',
+    shortNavLabel: 'Simulación',
+    heading: 'Simulación de cálculos hiperfinos en deMon2k',
+    indexLabel: '09',
   },
 ];
 

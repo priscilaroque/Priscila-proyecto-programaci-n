@@ -279,7 +279,7 @@ export default function App() {
               <header className="border-b border-white/12 pb-6">
                 <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#C9B6E4]">
                   <span className="font-mono tabular-nums text-[#E6C78A]">
-                    Sección {currentMeta.indexLabel} / 08
+                    Sección {currentMeta.indexLabel} / {String(SECTIONS.length).padStart(2, '0')}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>Priscila Roque</span>

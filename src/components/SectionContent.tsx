@@ -14,6 +14,7 @@ import {
   RECURSOS_TEXT,
   type SectionId,
 } from '../data/researchContent';
+import { DeMon2kSimulator } from './DeMon2kSimulator';
 
 const FULLERENE_IMG = '/src/assets/images/fullerene_nitrogen_art_1794945981400.jpg';
 const METODOLOGIA_IMG = '/assets/aistudio/metodologia_terminada_822be92e.png';
@@ -446,6 +447,10 @@ export function SectionContent({ sectionId }: SectionContentProps) {
         </div>
       </div>
     );
+  }
+
+  if (sectionId === 'simulacion') {
+    return <DeMon2kSimulator />;
   }
 
   return (
