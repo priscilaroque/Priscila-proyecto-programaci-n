@@ -12,15 +12,17 @@ import {
   OBJETIVOS_ESPECIFICOS,
   PLANTEAMIENTO_PARAGRAPHS,
   RECURSOS_TEXT,
-  type SectionId,
+  type AppView,
 } from '../data/researchContent';
 import { DeMon2kSimulator } from './DeMon2kSimulator';
+import { LinuxTerminalView } from './LinuxTerminalView';
 
 const FULLERENE_IMG = '/src/assets/images/fullerene_nitrogen_art_1794945981400.jpg';
 const METODOLOGIA_IMG = '/assets/aistudio/metodologia_terminada_822be92e.png';
 
 interface SectionContentProps {
-  sectionId: SectionId;
+  sectionId: AppView;
+  onNavigate?: (id: AppView) => void;
 }
 
 function FullereneFigure({ caption }: { caption: string }) {
@@ -53,7 +55,7 @@ function FullereneFigure({ caption }: { caption: string }) {
   );
 }
 
-export function SectionContent({ sectionId }: SectionContentProps) {
+export function SectionContent({ sectionId, onNavigate }: SectionContentProps) {
   const [featureQuery, setFeatureQuery] = useState('');
   const [diagramFailed, setDiagramFailed] = useState(false);
   const [isDiagramOpen, setIsDiagramOpen] = useState(false);
@@ -450,7 +452,19 @@ export function SectionContent({ sectionId }: SectionContentProps) {
   }
 
   if (sectionId === 'simulacion') {
-    return <DeMon2kSimulator />;
+    return (
+      <DeMon2kSimulator
+        onOpenTerminal={onNavigate ? () => onNavigate('terminal') : undefined}
+      />
+    );
+  }
+
+  if (sectionId === 'terminal') {
+    return (
+      <LinuxTerminalView
+        onOpenSimulator={onNavigate ? () => onNavigate('simulacion') : undefined}
+      />
+    );
   }
 
   return (

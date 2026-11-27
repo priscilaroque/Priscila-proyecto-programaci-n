@@ -1,642 +1,61 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Play, RotateCcw } from 'lucide-react';
-import { LinuxTerminal } from './LinuxTerminal';
+import { useState } from 'react';
+import { Check, Copy, Play, Plus, RotateCcw, Terminal, Trash2 } from 'lucide-react';
+import {
+  formatVal,
+  GHZ_TO_GAUSS,
+  ISOTOPE_CATALOG,
+  useDeMon2k,
+  type AuxBasisId,
+  type BasisSetId,
+  type FunctionalId,
+  type UnitMode,
+} from '../context/DeMon2kContext';
 
-type FunctionalId = 'PBE' | 'VWN' | 'PW91' | 'OLYP' | 'OPBE' | 'BLYP';
-type BasisSetId =
-  | 'DZVP-GGA'
-  | 'aug-pcS-2'
-  | 'aug-pcJ-2'
-  | 'aug-cc-pVDZ'
-  | 'aug-cc-pVTZ'
-  | 'aug-cc-pVQZ';
-type AuxBasisId =
-  | 'GEN-A2'
-  | 'GEN-A2*'
-  | 'GEN-A2**'
-  | 'GEN-A3'
-  | 'GEN-A3*'
-  | 'GEN-A3**';
-type UnitMode = 'MHz' | 'G';
-
-interface NucleusSpec {
-  isotope: string;
-  element: string;
-  nuclearSpin: number; // I (0.5, 1, 1.5)
-  count: number;
-  expMHz: number | null; // null when "<5.0" or bound
-  expDisplay: string;
-  ccsdMHz: number | null;
-  fermiRatio: number; // fraction of A_iso from Fermi contact
-  dipolarMHz: number; // anisotropic T_zz component
-  spinOrbitMHz: number; // paramagnetic spin-orbit contribution
+interface DeMon2kSimulatorProps {
+  onOpenTerminal?: () => void;
 }
 
-interface MoleculeSpec {
-  id: string;
-  name: string;
-  formula: string;
-  atomsCount: number;
-  multiplicity: number;
-  spinLabel: string;
-  category: 'referencia' | 'validacion' | 'fulereno';
-  description: string;
-  baseTimeSec: number; // 1-core ADFT reference seconds
-  ccsdTimeFactor: number; // multiplier for high-correlation reference
-  nuclei: NucleusSpec[];
-  xyzPreview: string[];
-}
+export function DeMon2kSimulator({ onOpenTerminal }: DeMon2kSimulatorProps) {
+  const {
+    moleculeMode,
+    setMoleculeMode,
+    moleculeId,
+    setMoleculeId,
+    customFormula,
+    handleCustomFormulaChange,
+    customMultiplicity,
+    setCustomMultiplicity,
+    customNuclei,
+    addCustomNucleus,
+    updateCustomNucleusIsotope,
+    updateCustomNucleusCount,
+    removeCustomNucleus,
+    customXyzText,
+    setCustomXyzText,
+    functional,
+    setFunctional,
+    basisSet,
+    setBasisSet,
+    auxBasis,
+    setAuxBasis,
+    processors,
+    setProcessors,
+    unit,
+    setUnit,
+    isRunning,
+    scfProgress,
+    runVersion,
+    molecule,
+    simulation,
+    spectrum,
+    fullereneScaling,
+    demonInputFile,
+    handleRunSimulation,
+    handleResetDefaults,
+  } = useDeMon2k();
 
-const MOLECULES: MoleculeSpec[] = [
-  {
-    id: 'ch3',
-    name: 'Radical metilo',
-    formula: '·CH₃',
-    atomsCount: 4,
-    multiplicity: 2,
-    spinLabel: 'S = 1/2 (doblete)',
-    category: 'referencia',
-    description:
-      'Molécula de referencia inicial descrita en la metodología para verificar el módulo HFC antes de procesar el conjunto completo.',
-    baseTimeSec: 1.8,
-    ccsdTimeFactor: 42,
-    nuclei: [
-      {
-        isotope: '13',
-        element: 'C',
-        nuclearSpin: 0.5,
-        count: 1,
-        expMHz: 107.6,
-        expDisplay: '107.6',
-        ccsdMHz: 106.4,
-        fermiRatio: 0.94,
-        dipolarMHz: 61.2,
-        spinOrbitMHz: 1.4,
-      },
-      {
-        isotope: '1',
-        element: 'H',
-        nuclearSpin: 0.5,
-        count: 3,
-        expMHz: -64.5,
-        expDisplay: '-64.5',
-        ccsdMHz: -64.9,
-        fermiRatio: 0.97,
-        dipolarMHz: 18.4,
-        spinOrbitMHz: -0.3,
-      },
-    ],
-    xyzPreview: [
-      'C     0.000000    0.000000    0.000000',
-      'H     1.079000    0.000000    0.000000',
-      'H    -0.539500    0.934441    0.000000',
-      'H    -0.539500   -0.934441    0.000000',
-    ],
-  },
-  {
-    id: 'bef',
-    name: 'Fluoruro de berilio',
-    formula: 'BeF',
-    atomsCount: 2,
-    multiplicity: 2,
-    spinLabel: 'S = 1/2 (doblete)',
-    category: 'validacion',
-    description:
-      'Sistema diatómico paramagnético incluido en el conjunto de validación experimental contra datos de acoplamiento hiperfino.',
-    baseTimeSec: 1.1,
-    ccsdTimeFactor: 28,
-    nuclei: [
-      {
-        isotope: '9',
-        element: 'Be',
-        nuclearSpin: 1.5,
-        count: 1,
-        expMHz: -294.0,
-        expDisplay: '-294.0',
-        ccsdMHz: -291.8,
-        fermiRatio: 0.98,
-        dipolarMHz: -12.6,
-        spinOrbitMHz: -1.1,
-      },
-      {
-        isotope: '19',
-        element: 'F',
-        nuclearSpin: 0.5,
-        count: 1,
-        expMHz: 229.0,
-        expDisplay: '229.0',
-        ccsdMHz: 226.5,
-        fermiRatio: 0.89,
-        dipolarMHz: 148.0,
-        spinOrbitMHz: 4.8,
-      },
-    ],
-    xyzPreview: [
-      'Be    0.000000    0.000000    0.000000',
-      'F     0.000000    0.000000    1.361000',
-    ],
-  },
-  {
-    id: 'beh',
-    name: 'Hidruro de berilio',
-    formula: 'BeH',
-    atomsCount: 2,
-    multiplicity: 2,
-    spinLabel: 'S = 1/2 (doblete)',
-    category: 'validacion',
-    description:
-      'Radical diatómico ligero útil para calibrar la sensibilidad del término de contacto de Fermi frente a la densidad auxiliar.',
-    baseTimeSec: 0.9,
-    ccsdTimeFactor: 22,
-    nuclei: [
-      {
-        isotope: '9',
-        element: 'Be',
-        nuclearSpin: 1.5,
-        count: 1,
-        expMHz: 199.3,
-        expDisplay: '199.3',
-        ccsdMHz: 198.1,
-        fermiRatio: 0.99,
-        dipolarMHz: -9.4,
-        spinOrbitMHz: 0.6,
-      },
-      {
-        isotope: '1',
-        element: 'H',
-        nuclearSpin: 0.5,
-        count: 1,
-        expMHz: 193.9,
-        expDisplay: '193.9',
-        ccsdMHz: 192.4,
-        fermiRatio: 0.98,
-        dipolarMHz: 14.2,
-        spinOrbitMHz: 0.4,
-      },
-    ],
-    xyzPreview: [
-      'Be    0.000000    0.000000    0.000000',
-      'H     0.000000    0.000000    1.342600',
-    ],
-  },
-  {
-    id: 'beoh',
-    name: 'Hidróxido de berilio',
-    formula: 'BeOH',
-    atomsCount: 3,
-    multiplicity: 2,
-    spinLabel: 'S = 1/2 (doblete)',
-    category: 'validacion',
-    description:
-      'Radical triatómico del conjunto de validación experimental con acoplamientos contrastantes en berilio e hidrógeno.',
-    baseTimeSec: 1.4,
-    ccsdTimeFactor: 34,
-    nuclei: [
-      {
-        isotope: '9',
-        element: 'Be',
-        nuclearSpin: 1.5,
-        count: 1,
-        expMHz: 264.0,
-        expDisplay: '264.0',
-        ccsdMHz: 261.2,
-        fermiRatio: 0.97,
-        dipolarMHz: -11.8,
-        spinOrbitMHz: 1.3,
-      },
-      {
-        isotope: '1',
-        element: 'H',
-        nuclearSpin: 0.5,
-        count: 1,
-        expMHz: 3.8,
-        expDisplay: '<5.0',
-        ccsdMHz: 3.4,
-        fermiRatio: 0.92,
-        dipolarMHz: 5.1,
-        spinOrbitMHz: 0.1,
-      },
-    ],
-    xyzPreview: [
-      'Be    0.000000    0.000000   -1.120000',
-      'O     0.000000    0.000000    0.295000',
-      'H     0.000000    0.000000    1.248000',
-    ],
-  },
-  {
-    id: 'nc60',
-    name: 'Nitrógeno en fulereno C₆₀',
-    formula: 'N@C₆₀',
-    atomsCount: 61,
-    multiplicity: 4,
-    spinLabel: 'S = 3/2 (cuartete)',
-    category: 'fulereno',
-    description:
-      'Átomo de nitrógeno encapsulado en el centro de C₆₀. El confinamiento comprime los orbitales 2s, elevando A_iso respecto al átomo libre.',
-    baseTimeSec: 34.0,
-    ccsdTimeFactor: 420,
-    nuclei: [
-      {
-        isotope: '14',
-        element: 'N',
-        nuclearSpin: 1,
-        count: 1,
-        expMHz: 15.88,
-        expDisplay: '15.88',
-        ccsdMHz: 15.62,
-        fermiRatio: 0.99,
-        dipolarMHz: 0.0,
-        spinOrbitMHz: 0.09,
-      },
-    ],
-    xyzPreview: [
-      'N     0.000000    0.000000    0.000000',
-      'C     0.000000    3.524000    0.712000',
-      'C     0.000000    3.524000   -0.712000',
-      '# ... (58 átomos de carbono adicionales de la jaula C60)',
-    ],
-  },
-  {
-    id: 'nc70',
-    name: 'Nitrógeno en fulereno C₇₀',
-    formula: 'N@C₇₀',
-    atomsCount: 71,
-    multiplicity: 4,
-    spinLabel: 'S = 3/2 (cuartete)',
-    category: 'fulereno',
-    description:
-      'Jaula elipsoidal de 70 carbonos. La ligera expansión axial reduce el efecto de compresión estérica sobre el nitrógeno central.',
-    baseTimeSec: 46.5,
-    ccsdTimeFactor: 610,
-    nuclei: [
-      {
-        isotope: '14',
-        element: 'N',
-        nuclearSpin: 1,
-        count: 1,
-        expMHz: 15.05,
-        expDisplay: '15.05',
-        ccsdMHz: 14.84,
-        fermiRatio: 0.98,
-        dipolarMHz: 0.42,
-        spinOrbitMHz: 0.08,
-      },
-    ],
-    xyzPreview: [
-      'N     0.000000    0.000000    0.000000',
-      'C     0.000000    3.548000    1.184000',
-      'C     1.164000    3.351000    1.184000',
-      '# ... (68 átomos de carbono adicionales de la jaula C70)',
-    ],
-  },
-  {
-    id: 'nc84',
-    name: 'Nitrógeno en fulereno C₈₄',
-    formula: 'N@C₈₄',
-    atomsCount: 85,
-    multiplicity: 4,
-    spinLabel: 'S = 3/2 (cuartete)',
-    category: 'fulereno',
-    description:
-      'Sistema grande que ilustra cómo disminuye la constante hiperfina del nitrógeno al crecer la cavidad del fulereno.',
-    baseTimeSec: 64.0,
-    ccsdTimeFactor: 980,
-    nuclei: [
-      {
-        isotope: '14',
-        element: 'N',
-        nuclearSpin: 1,
-        count: 1,
-        expMHz: 12.84,
-        expDisplay: '12.84',
-        ccsdMHz: null,
-        fermiRatio: 0.99,
-        dipolarMHz: 0.14,
-        spinOrbitMHz: 0.06,
-      },
-    ],
-    xyzPreview: [
-      'N     0.000000    0.000000    0.000000',
-      'C     0.000000    4.092000    0.728000',
-      'C     1.215000    3.910000    0.728000',
-      '# ... (82 átomos de carbono adicionales de la jaula C84)',
-    ],
-  },
-  {
-    id: 'nc120',
-    name: 'Nitrógeno en fulereno C₁₂₀',
-    formula: 'N@C₁₂₀',
-    atomsCount: 121,
-    multiplicity: 4,
-    spinLabel: 'S = 3/2 (cuartete)',
-    category: 'fulereno',
-    description:
-      'Fulereno de más de 120 átomos inaccesible para Coupled-Cluster convencional, pero resoluble eficientemente con ADFT en deMon2k.',
-    baseTimeSec: 118.0,
-    ccsdTimeFactor: 2600,
-    nuclei: [
-      {
-        isotope: '14',
-        element: 'N',
-        nuclearSpin: 1,
-        count: 1,
-        expMHz: 10.92,
-        expDisplay: '10.92',
-        ccsdMHz: null,
-        fermiRatio: 0.99,
-        dipolarMHz: 0.05,
-        spinOrbitMHz: 0.04,
-      },
-    ],
-    xyzPreview: [
-      'N     0.000000    0.000000    0.000000',
-      'C     0.000000    4.920000    0.715000',
-      'C     1.345000    4.732000    0.715000',
-      '# ... (118 átomos de carbono adicionales de la jaula C120)',
-    ],
-  },
-];
-
-const FUNCTIONAL_BIAS: Record<FunctionalId, { factor: number; cost: number; note: string }> = {
-  VWN: { factor: 0.915, cost: 0.85, note: 'LDA local: subestima polarización de espín' },
-  PBE: { factor: 0.978, cost: 1.0, note: 'GGA balanceado para geometría y HFC' },
-  PW91: { factor: 0.971, cost: 1.04, note: 'GGA estándar con ligera desviación en núcleos ligeros' },
-  OLYP: { factor: 0.986, cost: 1.08, note: 'Intercambio OPTX optimizado para densidades de espín' },
-  OPBE: { factor: 0.992, cost: 1.06, note: 'Alta concordancia en constantes isotrópicas ADFT' },
-  BLYP: { factor: 0.968, cost: 1.02, note: 'GGA clásico con buena estabilidad en radicales' },
-};
-
-const BASIS_ACCURACY: Record<BasisSetId, { factor: number; cost: number; funcsPerAtom: number }> = {
-  'DZVP-GGA': { factor: 0.942, cost: 0.72, funcsPerAtom: 15 },
-  'aug-cc-pVDZ': { factor: 0.965, cost: 1.05, funcsPerAtom: 23 },
-  'aug-pcS-2': { factor: 0.994, cost: 1.38, funcsPerAtom: 34 },
-  'aug-pcJ-2': { factor: 0.996, cost: 1.44, funcsPerAtom: 36 },
-  'aug-cc-pVTZ': { factor: 0.991, cost: 1.95, funcsPerAtom: 46 },
-  'aug-cc-pVQZ': { factor: 0.998, cost: 3.4, funcsPerAtom: 80 },
-};
-
-const AUX_ACCURACY: Record<AuxBasisId, { factor: number; cost: number }> = {
-  'GEN-A2': { factor: 0.976, cost: 0.86 },
-  'GEN-A2*': { factor: 0.991, cost: 1.0 },
-  'GEN-A2**': { factor: 0.995, cost: 1.14 },
-  'GEN-A3': { factor: 0.989, cost: 1.12 },
-  'GEN-A3*': { factor: 0.997, cost: 1.28 },
-  'GEN-A3**': { factor: 0.999, cost: 1.42 },
-};
-
-const GHZ_TO_GAUSS = 1 / 2.802495; // 1 MHz = 0.356825 G for g_e
-
-function formatVal(mhz: number, unit: UnitMode): string {
-  const val = unit === 'MHz' ? mhz : mhz * GHZ_TO_GAUSS;
-  return val.toFixed(2);
-}
-
-interface EprPoint {
-  field: number;
-  sim: number;
-  exp: number;
-}
-
-function generateEprSpectrum(
-  nuclei: { spin: number; count: number; aSimG: number; aExpG: number }[]
-): { points: EprPoint[]; minField: number; maxField: number } {
-  const center = 3380; // X-band ~9.47 GHz center field in Gauss
-
-  const buildLines = (useExp: boolean): { pos: number; weight: number }[] => {
-    let lines = [{ pos: center, weight: 1 }];
-    for (const nuc of nuclei) {
-      const a = Math.abs(useExp ? nuc.aExpG : nuc.aSimG);
-      const twoIPlus1 = Math.round(2 * nuc.spin + 1);
-      for (let c = 0; c < nuc.count; c++) {
-        const nextLines: { pos: number; weight: number }[] = [];
-        for (const line of lines) {
-          for (let mIdx = 0; mIdx < twoIPlus1; mIdx++) {
-            const mI = -nuc.spin + mIdx;
-            nextLines.push({
-              pos: line.pos + mI * a,
-              weight: line.weight / twoIPlus1,
-            });
-          }
-        }
-        lines = nextLines;
-      }
-    }
-    return lines;
-  };
-
-  const simLines = buildLines(false);
-  const expLines = buildLines(true);
-  const allPos = [...simLines, ...expLines].map((l) => l.pos);
-  const span = Math.max(25, Math.max(...allPos) - Math.min(...allPos));
-  const pad = Math.max(12, span * 0.25);
-  const minField = Math.floor(center - span / 2 - pad);
-  const maxField = Math.ceil(center + span / 2 + pad);
-  const gamma = Math.max(1.4, span * 0.022);
-
-  const sampleCount = 240;
-  const raw: EprPoint[] = [];
-  let maxAbs = 0.0001;
-
-  for (let i = 0; i <= sampleCount; i++) {
-    const field = minField + ((maxField - minField) * i) / sampleCount;
-    let sim = 0;
-    let exp = 0;
-
-    for (const l of simLines) {
-      const dx = (field - l.pos) / gamma;
-      sim += l.weight * (-2 * dx * Math.exp(-dx * dx));
-    }
-    for (const l of expLines) {
-      const dx = (field - l.pos) / gamma;
-      exp += l.weight * (-2 * dx * Math.exp(-dx * dx));
-    }
-    maxAbs = Math.max(maxAbs, Math.abs(sim), Math.abs(exp));
-    raw.push({ field, sim, exp });
-  }
-
-  return {
-    minField,
-    maxField,
-    points: raw.map((p) => ({
-      field: p.field,
-      sim: p.sim / maxAbs,
-      exp: p.exp / maxAbs,
-    })),
-  };
-}
-
-export function DeMon2kSimulator() {
-  const [moleculeId, setMoleculeId] = useState<string>('ch3');
-  const [functional, setFunctional] = useState<FunctionalId>('OPBE');
-  const [basisSet, setBasisSet] = useState<BasisSetId>('aug-pcJ-2');
-  const [auxBasis, setAuxBasis] = useState<AuxBasisId>('GEN-A3*');
-  const [processors, setProcessors] = useState<number>(8);
-  const [unit, setUnit] = useState<UnitMode>('MHz');
-
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [scfProgress, setScfProgress] = useState<number>(100);
-  const [runVersion, setRunVersion] = useState<number>(1);
   const [copiedInput, setCopiedInput] = useState<boolean>(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-
-  const runTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (runTimerRef.current !== null) {
-        window.clearInterval(runTimerRef.current);
-      }
-    };
-  }, []);
-
-  const molecule = useMemo(
-    () => MOLECULES.find((m) => m.id === moleculeId) ?? MOLECULES[0],
-    [moleculeId]
-  );
-
-  const simulation = useMemo(() => {
-    const fInfo = FUNCTIONAL_BIAS[functional];
-    const bInfo = BASIS_ACCURACY[basisSet];
-    const aInfo = AUX_ACCURACY[auxBasis];
-
-    const combinedFactor = fInfo.factor * 0.48 + bInfo.factor * 0.34 + aInfo.factor * 0.18;
-
-    const nucleiResults = molecule.nuclei.map((nuc) => {
-      const refMHz = nuc.expMHz ?? 3.8;
-      const calcIsoMHz = refMHz * combinedFactor;
-      const fermiMHz = calcIsoMHz * nuc.fermiRatio;
-      const spinPolarizationMHz = calcIsoMHz - fermiMHz - nuc.spinOrbitMHz * 0.25;
-      const absErrMHz = nuc.expMHz !== null ? Math.abs(calcIsoMHz - nuc.expMHz) : null;
-      const relErrPct =
-        nuc.expMHz !== null && Math.abs(nuc.expMHz) > 0.1
-          ? (Math.abs(calcIsoMHz - nuc.expMHz) / Math.abs(nuc.expMHz)) * 100
-          : null;
-
-      return {
-        ...nuc,
-        calcIsoMHz,
-        fermiMHz,
-        spinPolarizationMHz,
-        absErrMHz,
-        relErrPct,
-      };
-    });
-
-    const validErrors = nucleiResults
-      .map((n) => n.relErrPct)
-      .filter((v): v is number => v !== null);
-    const meanRelError =
-      validErrors.length > 0
-        ? validErrors.reduce((acc, v) => acc + v, 0) / validErrors.length
-        : 0;
-
-    // Parallel scaling efficiency (Amdahl-like MPI model for deMon2k ADFT)
-    const parallelEfficiency = 1 / (0.08 + 0.92 / processors);
-    const adftTimeSec =
-      (molecule.baseTimeSec * fInfo.cost * bInfo.cost * aInfo.cost) /
-      parallelEfficiency;
-    const ccsdTimeSec = molecule.baseTimeSec * bInfo.cost * molecule.ccsdTimeFactor;
-
-    const totalBasisFunctions = molecule.atomsCount * bInfo.funcsPerAtom;
-
-    return {
-      nucleiResults,
-      meanRelError,
-      adftTimeSec,
-      ccsdTimeSec,
-      speedup: parallelEfficiency,
-      totalBasisFunctions,
-      fNote: fInfo.note,
-    };
-  }, [molecule, functional, basisSet, auxBasis, processors]);
-
-  const spectrum = useMemo(() => {
-    return generateEprSpectrum(
-      simulation.nucleiResults.map((n) => ({
-        spin: n.nuclearSpin,
-        count: n.count,
-        aSimG: n.calcIsoMHz * GHZ_TO_GAUSS,
-        aExpG: (n.expMHz ?? n.calcIsoMHz) * GHZ_TO_GAUSS,
-      }))
-    );
-  }, [simulation.nucleiResults]);
-
-  const fullereneScaling = useMemo(() => {
-    const fullereneIds = ['nc60', 'nc70', 'nc84', 'nc120'];
-    const fInfo = FUNCTIONAL_BIAS[functional];
-    const bInfo = BASIS_ACCURACY[basisSet];
-    const aInfo = AUX_ACCURACY[auxBasis];
-    const combinedFactor = fInfo.factor * 0.48 + bInfo.factor * 0.34 + aInfo.factor * 0.18;
-    const parallelEfficiency = 1 / (0.08 + 0.92 / processors);
-
-    return fullereneIds.map((id) => {
-      const m = MOLECULES.find((item) => item.id === id)!;
-      const n14 = m.nuclei[0];
-      const adftTime =
-        (m.baseTimeSec * fInfo.cost * bInfo.cost * aInfo.cost) / parallelEfficiency;
-      const ccsdTime = m.baseTimeSec * bInfo.cost * m.ccsdTimeFactor;
-      return {
-        id: m.id,
-        formula: m.formula,
-        atoms: m.atomsCount,
-        aSimMHz: (n14.expMHz ?? 10) * combinedFactor,
-        aExpMHz: n14.expMHz ?? 10,
-        adftTimeSec: adftTime,
-        ccsdTimeSec: ccsdTime,
-      };
-    });
-  }, [functional, basisSet, auxBasis, processors]);
-
-  const demonInputFile = useMemo(() => {
-    const auxKeyword = auxBasis.replace('**', '2').replace('*', 'S');
-    return [
-      `TITLE ${molecule.name} (${molecule.formula}) - Validacion HFC ADFT`,
-      `# Ejecucion paralela MPI: ${processors} procesadores`,
-      `MULTIPLICITY ${molecule.multiplicity}`,
-      `VXCTYPE AUXIS ${functional}`,
-      `BASIS (${basisSet})`,
-      `AUXIS (${auxBasis})`,
-      `GRID FINE`,
-      `SCFTYPE UKS TOL=1.0E-8 MAX=100`,
-      `EPR HYPERFINE`,
-      `PRINT ${auxKeyword} EPR`,
-      `GEOMETRY CARTESIAN ANGSTROM`,
-      ...molecule.xyzPreview,
-    ].join('\n');
-  }, [molecule, functional, basisSet, auxBasis, processors]);
-
-  const handleRunSimulation = () => {
-    if (runTimerRef.current !== null) {
-      window.clearInterval(runTimerRef.current);
-    }
-    setIsRunning(true);
-    setScfProgress(12);
-    let step = 12;
-    runTimerRef.current = window.setInterval(() => {
-      step += 22;
-      if (step >= 100) {
-        setScfProgress(100);
-        setIsRunning(false);
-        setRunVersion((v) => v + 1);
-        if (runTimerRef.current !== null) {
-          window.clearInterval(runTimerRef.current);
-          runTimerRef.current = null;
-        }
-      } else {
-        setScfProgress(step);
-      }
-    }, 95);
-  };
-
-  const handleResetDefaults = () => {
-    setMoleculeId('ch3');
-    setFunctional('OPBE');
-    setBasisSet('aug-pcJ-2');
-    setAuxBasis('GEN-A3*');
-    setProcessors(8);
-    setUnit('MHz');
-    handleRunSimulation();
-  };
 
   const handleCopyInput = async () => {
     try {
@@ -677,7 +96,17 @@ export function DeMon2kSimulator() {
           Configura la molécula, el funcional de intercambio y correlación, el conjunto de funciones de base y la base auxiliar para simular el cálculo de constantes de acoplamiento hiperfino (<span className="font-mono text-[#F5E0B3]">A_iso</span>) con <span className="font-mono text-[#67E8F9]">ADFT / ADPT</span> en <span className="font-mono text-[#F5E0B3]">deMon2k</span>.
         </p>
 
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenTerminal && (
+            <button
+              type="button"
+              onClick={onOpenTerminal}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#67E8F9] transition-colors hover:border-[#67E8F9]/60 hover:bg-white/10 hover:text-white"
+            >
+              <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Abrir terminal Linux</span>
+            </button>
+          )}
           <div
             role="group"
             aria-label="Unidad de constante hiperfina"
@@ -706,39 +135,188 @@ export function DeMon2kSimulator() {
         {/* Left Control Column */}
         <div className="space-y-6 rounded-xl border border-white/12 bg-[#07050F]/80 p-5 lg:col-span-5">
           <div>
-            <label
-              htmlFor="sim-molecule"
-              className="block text-xs font-medium tracking-wide text-[#E6C78A]"
-            >
+            <span className="block text-xs font-medium tracking-wide text-[#E6C78A]">
               1. Sistema molecular de prueba
-            </label>
-            <select
-              id="sim-molecule"
-              value={moleculeId}
-              onChange={(e) => {
-                setMoleculeId(e.target.value);
-                handleRunSimulation();
-              }}
-              className="mt-2 w-full rounded-lg border border-white/15 bg-[#110C20] px-3.5 py-2.5 text-sm text-white focus:border-[#E6C78A] focus:outline-none"
+            </span>
+
+            {/* Mode Switch: Preset vs Custom Molecule */}
+            <div
+              role="group"
+              aria-label="Modo de selección molecular"
+              className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] p-1"
             >
-              <optgroup label="Referencia metodológica">
-                <option value="ch3">Radical metilo (·CH₃) — Paso 4</option>
-              </optgroup>
-              <optgroup label="Validación experimental">
-                <option value="bef">Fluoruro de berilio (BeF)</option>
-                <option value="beh">Hidruro de berilio (BeH)</option>
-                <option value="beoh">Hidróxido de berilio (BeOH)</option>
-              </optgroup>
-              <optgroup label="Fulerenos crecientes (escalabilidad)">
-                <option value="nc60">N@C₆₀ (61 átomos)</option>
-                <option value="nc70">N@C₇₀ (71 átomos)</option>
-                <option value="nc84">N@C₈₄ (85 átomos)</option>
-                <option value="nc120">N@C₁₂₀ (121 átomos)</option>
-              </optgroup>
-            </select>
-            <p className="mt-2 text-xs leading-relaxed text-[#CFC6DC]">
-              {molecule.description}
-            </p>
+              <button
+                type="button"
+                onClick={() => setMoleculeMode('preset')}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  moleculeMode === 'preset'
+                    ? 'bg-[#F5E0B3] text-[#110C1E]'
+                    : 'text-[#CFC6DC] hover:text-white'
+                }`}
+              >
+                Preestablecida
+              </button>
+              <button
+                type="button"
+                onClick={() => setMoleculeMode('custom')}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  moleculeMode === 'custom'
+                    ? 'bg-[#F5E0B3] text-[#110C1E]'
+                    : 'text-[#CFC6DC] hover:text-white'
+                }`}
+              >
+                Molécula propia
+              </button>
+            </div>
+
+            {moleculeMode === 'preset' ? (
+              <>
+                <label htmlFor="sim-molecule" className="sr-only">
+                  Seleccionar molécula preestablecida
+                </label>
+                <select
+                  id="sim-molecule"
+                  value={moleculeId}
+                  onChange={(e) => {
+                    setMoleculeId(e.target.value);
+                    handleRunSimulation();
+                  }}
+                  className="mt-3 w-full rounded-lg border border-white/15 bg-[#110C20] px-3.5 py-2.5 text-sm text-white focus:border-[#E6C78A] focus:outline-none"
+                >
+                  <optgroup label="Referencia metodológica">
+                    <option value="ch3">Radical metilo (·CH₃) — Paso 4</option>
+                  </optgroup>
+                  <optgroup label="Validación experimental">
+                    <option value="bef">Fluoruro de berilio (BeF)</option>
+                    <option value="beh">Hidruro de berilio (BeH)</option>
+                    <option value="beoh">Hidróxido de berilio (BeOH)</option>
+                  </optgroup>
+                  <optgroup label="Fulerenos crecientes (escalabilidad)">
+                    <option value="nc60">N@C₆₀ (61 átomos)</option>
+                    <option value="nc70">N@C₇₀ (71 átomos)</option>
+                    <option value="nc84">N@C₈₄ (85 átomos)</option>
+                    <option value="nc120">N@C₁₂₀ (121 átomos)</option>
+                  </optgroup>
+                </select>
+                <p className="mt-2 text-xs leading-relaxed text-[#CFC6DC]">
+                  {molecule.description}
+                </p>
+              </>
+            ) : (
+              <div className="mt-3 space-y-3.5 rounded-lg border border-white/10 bg-white/[0.02] p-3.5">
+                <div>
+                  <label
+                    htmlFor="custom-formula"
+                    className="block text-[11px] font-medium text-[#CFC6DC]"
+                  >
+                    Nombre o fórmula química (ej. NO2, NH2, C2H5, CuCl2)
+                  </label>
+                  <input
+                    id="custom-formula"
+                    type="text"
+                    value={customFormula}
+                    onChange={(e) => handleCustomFormulaChange(e.target.value)}
+                    placeholder="Escribe tu molécula o fórmula..."
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#110C20] px-3 py-2 font-mono text-xs text-white placeholder:text-white/40 focus:border-[#E6C78A] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="custom-mult"
+                    className="block text-[11px] font-medium text-[#CFC6DC]"
+                  >
+                    Multiplicidad de espín (2S + 1)
+                  </label>
+                  <select
+                    id="custom-mult"
+                    value={customMultiplicity}
+                    onChange={(e) => setCustomMultiplicity(Number(e.target.value))}
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#110C20] px-3 py-1.5 font-mono text-xs text-white focus:border-[#E6C78A] focus:outline-none"
+                  >
+                    <option value={2}>2 — Doblete (S = 1/2)</option>
+                    <option value={3}>3 — Triplete (S = 1)</option>
+                    <option value={4}>4 — Cuartete (S = 3/2)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-[#CFC6DC]">
+                      Núcleos activos en EPR
+                    </span>
+                    <button
+                      type="button"
+                      onClick={addCustomNucleus}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#67E8F9] hover:text-white"
+                    >
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      <span>Agregar núcleo</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-2 space-y-2">
+                    {customNuclei.map((nuc) => (
+                      <div key={nuc.id} className="flex items-center gap-2">
+                        <select
+                          aria-label="Isótopo del núcleo"
+                          value={nuc.isotopeKey}
+                          onChange={(e) => updateCustomNucleusIsotope(nuc.id, e.target.value)}
+                          className="flex-1 rounded-md border border-white/15 bg-[#110C20] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#E6C78A] focus:outline-none"
+                        >
+                          {ISOTOPE_CATALOG.map((iso) => (
+                            <option key={iso.key} value={iso.key}>
+                              {iso.isotope}{iso.element} (I={iso.nuclearSpin})
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          aria-label="Cantidad de núcleos equivalentes"
+                          value={nuc.count}
+                          onChange={(e) =>
+                            updateCustomNucleusCount(
+                              nuc.id,
+                              Number.parseInt(e.target.value, 10) || 1
+                            )
+                          }
+                          className="w-16 rounded-md border border-white/15 bg-[#110C20] px-2 py-1.5 text-center font-mono text-xs tabular-nums text-white focus:border-[#E6C78A] focus:outline-none"
+                        />
+                        {customNuclei.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label="Quitar núcleo"
+                            onClick={() => removeCustomNucleus(nuc.id)}
+                            className="rounded p-1.5 text-white/50 hover:bg-white/10 hover:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="custom-xyz"
+                    className="block text-[11px] font-medium text-[#CFC6DC]"
+                  >
+                    Coordenadas XYZ (opcional, para deMon.inp)
+                  </label>
+                  <textarea
+                    id="custom-xyz"
+                    rows={3}
+                    value={customXyzText}
+                    onChange={(e) => setCustomXyzText(e.target.value)}
+                    placeholder="Opcional: pega coordenadas cartesianas (N  0.0  0.0  0.0)"
+                    className="mt-1.5 w-full rounded-lg border border-white/15 bg-[#110C20] p-2.5 font-mono text-[11px] text-white placeholder:text-white/35 focus:border-[#E6C78A] focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Functional Selection */}
@@ -878,14 +456,20 @@ export function DeMon2kSimulator() {
           {/* Top KPI Strip */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div className="rounded-xl border border-white/12 bg-[#07050F]/80 p-4">
-              <div className="text-[11px] text-[#CFC6DC]">Error promedio vs Exp.</div>
+              <div className="text-[11px] text-[#CFC6DC]">
+                {simulation.hasExpReference ? 'Error promedio vs Exp.' : 'Núcleos evaluados'}
+              </div>
               <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#67E8F9]">
-                {simulation.meanRelError.toFixed(2)}%
+                {simulation.hasExpReference
+                  ? `${simulation.meanRelError.toFixed(2)}%`
+                  : `${simulation.nucleiResults.length}`}
               </div>
               <div className="mt-1 text-[11px] text-white/55">
-                {simulation.meanRelError <= 6
-                  ? '● Dentro de margen'
-                  : '▲ Sensible a base'}
+                {simulation.hasExpReference
+                  ? simulation.meanRelError <= 6
+                    ? '● Dentro de margen'
+                    : '▲ Sensible a base'
+                  : 'Molécula propia'}
               </div>
             </div>
 
@@ -941,10 +525,12 @@ export function DeMon2kSimulator() {
                   <span className="inline-block h-0.5 w-4 bg-[#67E8F9]" />
                   ADFT (deMon2k)
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#E879F9]">
-                  <span className="inline-block h-0.5 w-4 border-t border-dashed border-[#E879F9]" />
-                  Experimental
-                </span>
+                {simulation.hasExpReference && (
+                  <span className="inline-flex items-center gap-1.5 text-[#E879F9]">
+                    <span className="inline-block h-0.5 w-4 border-t border-dashed border-[#E879F9]" />
+                    Experimental
+                  </span>
+                )}
               </div>
             </div>
 
@@ -974,7 +560,6 @@ export function DeMon2kSimulator() {
                 role="img"
                 aria-label={`Espectro EPR simulado para ${molecule.name}`}
               >
-                {/* Grid lines */}
                 <line
                   x1={padX}
                   y1={padY + plotH / 2}
@@ -1000,17 +585,17 @@ export function DeMon2kSimulator() {
                   strokeWidth="1"
                 />
 
-                {/* Experimental dashed reference curve */}
-                <path
-                  d={expPath}
-                  fill="none"
-                  stroke="#E879F9"
-                  strokeOpacity="0.72"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
+                {simulation.hasExpReference && (
+                  <path
+                    d={expPath}
+                    fill="none"
+                    stroke="#E879F9"
+                    strokeOpacity="0.72"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 4"
+                  />
+                )}
 
-                {/* ADFT calculated solid curve */}
                 <path
                   d={simPath}
                   fill="none"
@@ -1018,7 +603,6 @@ export function DeMon2kSimulator() {
                   strokeWidth="2.1"
                 />
 
-                {/* Crosshair */}
                 {hoverIdx !== null && activeHoverPoint && (
                   <g>
                     <line
@@ -1038,7 +622,6 @@ export function DeMon2kSimulator() {
                   </g>
                 )}
 
-                {/* Axis labels */}
                 <text
                   x={padX}
                   y={svgH - 4}
@@ -1072,7 +655,7 @@ export function DeMon2kSimulator() {
             </div>
           </div>
 
-          {/* Results Table: Nuclei & 4 Theoretical Contributions */}
+          {/* Results Table */}
           <div className="overflow-x-auto rounded-xl border border-white/12 bg-[#07050F]/80">
             <table className="w-full min-w-[540px] border-collapse text-left text-xs">
               <thead>
@@ -1124,7 +707,6 @@ export function DeMon2kSimulator() {
 
       {/* Bottom Tray: Fullerene Scaling & Generated deMon.inp */}
       <div className="grid grid-cols-1 gap-8 border-t border-white/12 pt-8 lg:grid-cols-12">
-        {/* N@C60 -> N@C120 Scaling Chart */}
         <div className="rounded-xl border border-white/12 bg-[#07050F]/80 p-5 lg:col-span-7">
           <h3 className="font-serif text-xl font-semibold text-[#F5E0B3]">
             Comportamiento en fulerenos crecientes (N@C₆₀ → N@C₁₂₀)
@@ -1137,7 +719,7 @@ export function DeMon2kSimulator() {
             {fullereneScaling.map((row) => {
               const maxMHz = 18;
               const pct = Math.min(100, (row.aSimMHz / maxMHz) * 100);
-              const isCurrent = row.id === moleculeId;
+              const isCurrent = moleculeMode === 'preset' && row.id === moleculeId;
               return (
                 <div
                   key={row.id}
@@ -1150,7 +732,10 @@ export function DeMon2kSimulator() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                     <button
                       type="button"
-                      onClick={() => setMoleculeId(row.id)}
+                      onClick={() => {
+                        setMoleculeMode('preset');
+                        setMoleculeId(row.id);
+                      }}
                       className="font-mono font-semibold text-white hover:text-[#F5E0B3]"
                     >
                       {row.formula}{' '}
@@ -1186,7 +771,6 @@ export function DeMon2kSimulator() {
           </div>
         </div>
 
-        {/* Live deMon.inp Input Deck */}
         <div className="flex flex-col justify-between rounded-xl border border-white/12 bg-[#07050F]/90 p-5 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between gap-3">
@@ -1226,33 +810,6 @@ export function DeMon2kSimulator() {
             Nota: Simulación interactiva con fines educativos y de demostración basada en los parámetros metodológicos (funcionales, bases y sistemas de prueba) del proyecto en deMon2k.
           </p>
         </div>
-      </div>
-
-      {/* Integrated Linux Bash Terminal Simulator */}
-      <div className="space-y-4 border-t border-white/12 pt-8">
-        <div>
-          <h3 className="font-serif text-2xl font-semibold text-[#F5E0B3]">
-            Simulador de terminal Linux (deMon2k HPC)
-          </h3>
-          <p className="mt-1 text-xs text-[#CFC6DC]">
-            Practica comandos de Linux para inspeccionar el archivo de entrada <span className="font-mono text-white">deMon.inp</span>, ejecutar <span className="font-mono text-[#67E8F9]">mpirun -np {processors} deMon.x</span>, filtrar resultados con <span className="font-mono text-white">grep</span> o correr el script de análisis estadístico.
-          </p>
-        </div>
-
-        <LinuxTerminal
-          moleculeName={molecule.name}
-          formula={molecule.formula}
-          atomsCount={molecule.atomsCount}
-          multiplicity={molecule.multiplicity}
-          functional={functional}
-          basisSet={basisSet}
-          auxBasis={auxBasis}
-          processors={processors}
-          demonInputFile={demonInputFile}
-          adftTimeSec={simulation.adftTimeSec}
-          nucleiResults={simulation.nucleiResults}
-          onRunCalculation={handleRunSimulation}
-        />
       </div>
     </div>
   );

@@ -6,8 +6,9 @@ export type SectionId =
   | 'objetivos'
   | 'metodologia'
   | 'recursos'
-  | 'demon2k'
-  | 'simulacion';
+  | 'demon2k';
+
+export type AppView = SectionId | 'simulacion' | 'terminal';
 
 export interface SectionMeta {
   id: SectionId;
@@ -16,6 +17,40 @@ export interface SectionMeta {
   heading: string;
   indexLabel: string;
 }
+
+export const SIMULATION_META = {
+  id: 'simulacion' as const,
+  heading: 'Simulación de cálculos hiperfinos en deMon2k',
+  subtitle: 'Simulador ADFT / ADPT · Constantes hiperfinas y espectro EPR',
+};
+
+export const TERMINAL_META = {
+  id: 'terminal' as const,
+  heading: 'Simulador de terminal Linux',
+  subtitle: 'Entorno Bash · Carpetas, editor nano y ejecución MPI',
+};
+
+export const EXPLORE_DEMON2K_ITEMS: {
+  id: AppView;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'demon2k',
+    label: 'Descripción del programa deMon2K',
+    description: 'Capacidades de ADFT y sitio oficial del Software',
+  },
+  {
+    id: 'simulacion',
+    label: 'Simulador de deMon2K',
+    description: 'Cálculo de constantes hiperfinas A_iso y espectro EPR',
+  },
+  {
+    id: 'terminal',
+    label: 'Simulador de la terminal de Linux',
+    description: 'Terminal HPC con carpetas, archivos, nano y deMon.x',
+  },
+];
 
 export const SECTIONS: SectionMeta[] = [
   {
@@ -73,13 +108,6 @@ export const SECTIONS: SectionMeta[] = [
     shortNavLabel: 'deMon2k',
     heading: 'Descripción del programa deMon2K',
     indexLabel: '08',
-  },
-  {
-    id: 'simulacion',
-    buttonLabel: 'Simulación en deMon2k',
-    shortNavLabel: 'Simulación',
-    heading: 'Simulación de cálculos hiperfinos en deMon2k',
-    indexLabel: '09',
   },
 ];
 
